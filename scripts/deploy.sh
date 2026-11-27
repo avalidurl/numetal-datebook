@@ -128,7 +128,7 @@ for s in ACCESS_KEY PAY_TO X402_MODE DIDIT_API_KEY DIDIT_WORKFLOW_ID DIDIT_WEBHO
   push_secret "$s"
 done
 
-URL="https://${DB_NAME}.cloudflare-ooc0z.workers.dev"
+URL="https://${DB_NAME}.gokhanturhan.workers.dev"
 echo
 echo "✅ Live: $URL"
 echo "   health : $URL/health"

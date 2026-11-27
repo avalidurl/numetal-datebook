@@ -119,7 +119,7 @@ app.get("/claim", claimPage); // Privy login page reached via the one-time invit
 app.post("/api/escalations/claim", rateLimit("claim"), claimHandler); // claim → profile_claimed + start Didit
 // The reveal carries the $20 x402 unlock (X-PAYMENT header) → allow it cross-origin from the first-party site.
 const revealCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["POST", "OPTIONS"],
   allowHeaders: ["content-type", "x-payment", "payment-signature"],
   maxAge: 86400,
@@ -176,7 +176,7 @@ app.get("/favicon.ico", (c) =>
 // Public waitlist (Phase-1 human-introductions signups). Geo-gated, NO access key. CORS to the
 // first-party site origin only; rate-limited; one row per email (idempotent upsert).
 const siteCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["POST", "OPTIONS"],
   allowHeaders: ["content-type"],
   maxAge: 86400,
@@ -215,7 +215,7 @@ registerMcp(app);
 // CORS scoped to the first-party UI origin (bearer-token auth, never cookies) — other origins
 // can't drive a stolen token from a browser. The workers.dev origin is allowed for testing.
 const chatCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["GET", "POST", "OPTIONS"],
   allowHeaders: ["content-type", "authorization"],
   maxAge: 86400,
@@ -367,7 +367,7 @@ app.route("/api", heartbenchRoutes);
 // CORS for the GET so the first-party site can fetch the board cross-origin; the POST carries the
 // X-PAYMENT header, allowed below.
 const featuredCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["GET", "POST", "OPTIONS"],
   allowHeaders: ["content-type", "x-payment"],
   maxAge: 86400,
@@ -390,7 +390,7 @@ app.route("/api", featuredRoutes);
 // token binds the read to ONE ownerId (no enumeration), and contact is withheld until the bilateral
 // reveal gate clears. CORS for the first-party site fetch; rate-limited as a public read.
 const matchesCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["GET", "OPTIONS"],
   allowHeaders: ["content-type"],
   maxAge: 86400,
@@ -401,7 +401,7 @@ app.route("/api", matchesRoutes);
 
 // Agent courtship append — owner match-token auth, above access gate (like /api/matches).
 const courtCors = cors({
-  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.cloudflare-ooc0z.workers.dev"],
+  origin: ["https://ishtar.numetal.xyz", "https://datebook-staging.gokhanturhan.workers.dev"],
   allowMethods: ["POST", "OPTIONS"],
   allowHeaders: ["content-type"],
   maxAge: 86400,
