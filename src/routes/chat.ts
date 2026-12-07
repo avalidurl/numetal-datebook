@@ -690,7 +690,7 @@ export async function submitDatingDoc(
 
   // Best-effort "doc ready" confirmation. NEVER blocks or fails the 200 — resendSend is fail-soft and
   // never throws; the extra try/catch is belt-and-suspenders so a surprise throw can't sink the submit.
-  // Skipped (no-op) when no email was given or RESEND_API_KEY is unset.
+  // Skipped (no-op) when no email was given or the ishtar-mail Worker is unset.
   if (input.email) {
     try {
       const mail = docReadyEmail({ displayName: input.displayName });

@@ -94,9 +94,9 @@ describe("chat→floor bridge: doc-ready confirmation email", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  // RESEND_API_KEY is unset in the test env → resendSend would skip. Pass an env with the key so the
-  // send actually fires, and stub fetch to observe it. NEWSLETTER_FROM defaults to Ishtar.
-  const mailEnv = { ...env, RESEND_API_KEY: "re_test" } as unknown as Env;
+  // The mail Worker is unset in the test env → resendSend would skip. Pass the URL and hook so the
+  // send actually fires, and stub fetch to observe it.
+  const mailEnv = { ...env, ISHTAR_MAIL_URL: "https://ishtar-mail.test/", ISHTAR_MAIL_HOOK: "hook_test" } as unknown as Env;
 
   it("fires a single transactional send with the right to + subject when an email is given", async () => {
     const db = makeDb(env.DB);
@@ -108,7 +108,7 @@ describe("chat→floor bridge: doc-ready confirmation email", () => {
     expect(r.code).toBe(200);
 
     const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
-    const emailCall = calls.find(([u]) => String(u).endsWith("/emails"));
+    const emailCall = calls.find(([u]) => String(u) === "https://ishtar-mail.test/");
     expect(emailCall).toBeTruthy();
     const body = JSON.parse(String(emailCall![1].body));
     expect(body.to).toBe("lover@example.com");
@@ -134,6 +134,6 @@ describe("chat→floor bridge: doc-ready confirmation email", () => {
     const r = await submitDatingDoc(db, mailEnv, { address: ADDR, heart: HEART }, okGuard);
     expect(r.code).toBe(200);
     const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
-    expect(calls.some(([u]) => String(u).endsWith("/emails"))).toBe(false);
+    expect(calls.some(([u]) => String(u) === "https://ishtar-mail.test/")).toBe(false);
   });
 });

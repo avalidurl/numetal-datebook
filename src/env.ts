@@ -79,9 +79,11 @@ export interface Env {
   // runtime) receives a signed come-look webhook and relays to its human in whatever app it lives in.
   AGENT_RELAY_ENABLED?: string;
   // Newsletter (Resend). All optional → the newsletter is dark (no-op) until set.
-  RESEND_API_KEY?: string; // re_… secret; sends from the verified numetal.xyz domain
+  RESEND_API_KEY?: string; // audience and broadcast only; match notes do not use it
   RESEND_AUDIENCE_ID?: string; // the Resend audience newsletter subscribers are added to
-  NEWSLETTER_FROM?: string; // e.g. "Ishtar <ishtar@numetal.xyz>" (default if unset)
+  NEWSLETTER_FROM?: string; // broadcast From; match notes use the ishtar-mail Worker
+  ISHTAR_MAIL_URL?: string; // ishtar-mail Worker, single-recipient Cloudflare send
+  ISHTAR_MAIL_HOOK?: string; // bearer for that Worker (wrangler secret put)
   ALERT_WEBHOOK_URL?: string; // optional Slack-compatible webhook for real-time error alerts
   // Fuzzing pipeline (CI → admin console + #fuzzing Slack). Ingest is token-gated with its own
   // secret (NOT the operator ACCESS_KEY) so GitHub Actions can push without the operator key.

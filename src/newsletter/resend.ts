@@ -1,8 +1,7 @@
 /**
- * Resend newsletter client. Two jobs: (1) on subscribe, add the contact to the Resend audience;
- * (2) on publish, send a blog post as a Broadcast to that audience (Resend handles unsubscribe).
- * All best-effort + fail-soft: a Resend hiccup must never break a signup or a venue request.
- * Dark until RESEND_API_KEY + RESEND_AUDIENCE_ID are set (the whole module no-ops).
+ * Ishtar mail. Match notes and other one-recipient notes go through the ishtar-mail Worker.
+ * Audience adds and broadcasts still use Resend until that list moves.
+ * All best-effort + fail-soft: a mail hiccup must never break a signup or a venue request.
  */
 import type { Env } from "../env";
 
@@ -16,25 +15,33 @@ function headers(env: Env): Record<string, string> {
 }
 
 /**
- * Single-recipient transactional send (e.g. the "your dating doc is in" confirmation). Unlike the
- * broadcast path this needs only RESEND_API_KEY — no audience. Best-effort + fail-soft: it returns
- * {ok:false} on any failure and NEVER throws, so a caller can fire-and-forget without guarding the
- * happy path. Dark (skipped) until RESEND_API_KEY is set.
+ * Single-recipient transactional send (match notes, the dating-doc confirmation, receipts).
+ * Goes through the ishtar-mail Worker, which sends as Ishtar <ishtar@numetal.xyz>.
+ * Best-effort + fail-soft: it returns {ok:false} on any failure and NEVER throws.
+ * Dark (skipped) until ISHTAR_MAIL_URL and ISHTAR_MAIL_HOOK are set.
  */
 export async function resendSend(
   env: Env,
   msg: { to: string; subject: string; html?: string; text?: string },
 ): Promise<{ ok: boolean; id?: string; skipped?: boolean; reason?: string }> {
-  if (!env.RESEND_API_KEY) return { ok: false, skipped: true };
-  const from = env.NEWSLETTER_FROM || "Ishtar <ishtar@numetal.xyz>";
+  if (!env.ISHTAR_MAIL_URL || !env.ISHTAR_MAIL_HOOK) return { ok: false, skipped: true };
   try {
-    const r = await fetch(`${BASE}/emails`, {
+    const r = await fetch(env.ISHTAR_MAIL_URL, {
       method: "POST",
-      headers: headers(env),
-      body: JSON.stringify({ from, to: msg.to, subject: msg.subject, ...(msg.html ? { html: msg.html } : {}), ...(msg.text ? { text: msg.text } : {}) }),
+      headers: {
+        authorization: `Bearer ${env.ISHTAR_MAIL_HOOK}`,
+        "content-type": "application/json",
+        "user-agent": "ishtar-mail/1.0",
+      },
+      body: JSON.stringify({
+        to: msg.to,
+        subject: msg.subject,
+        ...(msg.html ? { html: msg.html } : {}),
+        ...(msg.text ? { text: msg.text } : {}),
+      }),
     });
-    const j = (await r.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (!r.ok || !j.id) return { ok: false, reason: j.message || `send ${r.status}` };
+    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; id?: string };
+    if (!r.ok || (!j.ok && !j.id)) return { ok: false, reason: `send ${r.status}` };
     return { ok: true, id: j.id };
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : "fetch failed" };

@@ -38,7 +38,8 @@ const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 function notifyEnv(over: Partial<Env> = {}): Env {
   return {
     DB: env.DB,
-    RESEND_API_KEY: "re_test",
+    ISHTAR_MAIL_URL: "https://ishtar-mail.test/",
+    ISHTAR_MAIL_HOOK: "hook_test",
     NEWSLETTER_FROM: "Ishtar <ishtar@numetal.xyz>",
     ENCRYPTION_KEY: KEY,
     PUBLIC_SITE_URL: "https://ishtar.numetal.xyz",

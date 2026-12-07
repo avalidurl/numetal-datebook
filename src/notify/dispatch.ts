@@ -3,7 +3,7 @@
  *
  * WHAT: when something an enrolled human cares about happens (today: a MATCH — a couple forms that
  * involves their owner), notify them out-of-band over their enabled channels. The first and only
- * wired channel is EMAIL (decrypt the owner's sealed contact → Resend). Every other channel
+ * wired channel is EMAIL (decrypt the owner's sealed contact → the ishtar-mail Worker). Every other channel
  * (xmtp, telegram, imessage, whatsapp, signal) ships as a clearly-marked STUB so a future branch
  * just fills `send()` — the registry, the trigger, the idempotency ledger, and the email copy are
  * already done.
@@ -63,14 +63,14 @@ async function ownerEmail(env: Env, owner: NotifyOwner): Promise<string | null> 
 const emailChannel: NotifyChannel = {
   name: "email",
   async canSend(env, owner) {
-    if (!env.RESEND_API_KEY) return false; // Resend dark → can't send
+    if (!env.ISHTAR_MAIL_URL || !env.ISHTAR_MAIL_HOOK) return false;
     return (await ownerEmail(env, owner)) != null;
   },
   async send(env, owner, msg) {
     const to = await ownerEmail(env, owner);
     if (!to) return { ok: false, reason: "no email contact" };
     const r = await resendSend(env, { to, subject: msg.subject, text: msg.text, html: msg.html });
-    return r.ok ? { ok: true } : { ok: false, reason: r.reason ?? (r.skipped ? "resend skipped" : "send failed") };
+    return r.ok ? { ok: true } : { ok: false, reason: r.reason ?? (r.skipped ? "mail skipped" : "send failed") };
   },
 };
 
