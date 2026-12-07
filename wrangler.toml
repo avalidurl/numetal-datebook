@@ -120,8 +120,8 @@ CHAT_LAUNCHED = "true"
 # Paid human floor: a wallet must hold ≥ this many USD of $NUMETAL to submit a dating doc via chat
 # (read-only balance×price; no funds move). "0" disables the gate. Runtime knob — change without code.
 MIN_DOC_USD = "50"
-# Newsletter broadcasts still use Resend. Match notes, doc-ready mail, and receipts use ishtar-mail.
-# The hook is a secret: wrangler secret put ISHTAR_MAIL_HOOK
+# Match notes and newsletter issues use ishtar-mail. RESEND_AUDIENCE_ID remains only so a one-time
+# import can read the old audience. The hook is a secret: wrangler secret put ISHTAR_MAIL_HOOK
 RESEND_AUDIENCE_ID = "6cf4ebf1-2cd8-47b1-8ae9-7d96b8ea4405"
 NEWSLETTER_FROM = "Ishtar <ishtar@numetal.xyz>"
 ISHTAR_MAIL_URL = "https://ishtar-mail.gokhanturhan.workers.dev"

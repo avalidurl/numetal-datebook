@@ -21,18 +21,29 @@ describe("dispatchHtml", () => {
   });
 });
 
+function listDb(rows: Array<{ email: string }> = []) {
+  return {
+    prepare() {
+      return {
+        bind() { return this },
+        async run() { return { meta: { changes: 0 } } },
+        async all() { return { results: rows } },
+        async first() { return { n: rows.length } },
+      }
+    },
+  }
+}
+
 describe("resendAddContact", () => {
-  it("no-ops (skipped) when Resend isn't configured", async () => {
+  it("no-ops (skipped) when the database is unset", async () => {
     expect((await resendAddContact({} as Env, "a@b.com")).skipped).toBe(true);
   });
-  it("posts the contact to the audience when configured", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "c1" }), { status: 201 }));
+  it("stores the contact in D1 and does not call Resend", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const r = await resendAddContact(cfg, "a@b.com");
+    const r = await resendAddContact({ ...cfg, DB: listDb() } as unknown as Env, "A@B.com");
     expect(r.ok).toBe(true);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(String(url)).toContain("/audiences/aud_1/contacts");
-    expect(JSON.parse(String(init.body))).toMatchObject({ email: "a@b.com", unsubscribed: false });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -75,20 +86,22 @@ describe("resendSend (transactional)", () => {
 });
 
 describe("resendSendBroadcast", () => {
-  it("fails soft when not configured", async () => {
+  it("fails soft when the mail Worker is unset", async () => {
     expect((await resendSendBroadcast({} as Env, { subject: "s", html: "<p>h</p>" })).ok).toBe(false);
   });
-  it("creates a broadcast then sends it", async () => {
-    const calls: string[] = [];
-    const fetchMock = vi.fn(async (url: unknown) => {
-      calls.push(String(url));
-      return new Response(JSON.stringify({ id: "b1" }), { status: String(url).endsWith("/broadcasts") ? 201 : 200 });
-    });
+  it("sends one batch through ishtar-mail, one To and the rest Bcc", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, id: "e1" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    const r = await resendSendBroadcast(cfg, { subject: "Hi", html: "<p>h</p>" });
+    const env = { ...cfg, DB: listDb([{ email: "b@c.com" }, { email: "a@b.com" }]) } as unknown as Env;
+    const r = await resendSendBroadcast(env, { subject: "Hi", html: "<p>h</p>" });
     expect(r.ok).toBe(true);
-    expect(r.broadcastId).toBe("b1");
-    expect(calls.some((u) => u.endsWith("/broadcasts"))).toBe(true);
-    expect(calls.some((u) => u.includes("/broadcasts/b1/send"))).toBe(true);
+    expect(r.recipients).toBe(2);
+    expect(r.batches).toBe(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toBe("https://ishtar-mail.test/");
+    const body = JSON.parse(String(init.body));
+    expect(body.to).toBe("a@b.com");
+    expect(body.bcc).toEqual(["b@c.com"]);
+    expect(body.html).toContain("/api/newsletter/unsubscribe");
   });
 });

@@ -1,12 +1,12 @@
 /**
- * Newsletter send — access-gated (redacted). Sends a published blog post (by slug, built
- * from the live /blog/posts.json manifest) OR a custom {subject, html} as a Resend Broadcast to the
- * subscriber audience. Resend appends the unsubscribe footer. Mounted after the access gate.
+ * Newsletter send — access-gated. Sends a published blog post, or a custom subject and html,
+ * to the active D1 list through the ishtar-mail Worker. Mounted after the access gate.
  */
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Env } from "../env";
 import { dispatchHtml, resendSendBroadcast } from "../newsletter/resend";
+import { importNewsletterList } from "../newsletter/list";
 
 export const newsletterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -63,6 +63,12 @@ newsletterRoutes.post("/newsletter/send", async (c) => {
   }
 
   const res = await resendSendBroadcast(c.env, { subject, html });
-  if (!res.ok) return c.json({ ok: false, error: res.reason, broadcastId: res.broadcastId }, 502);
-  return c.json({ ok: true, broadcastId: res.broadcastId, subject });
+  if (!res.ok) return c.json({ ok: false, error: res.reason }, 502);
+  return c.json({ ok: true, recipients: res.recipients, batches: res.batches, subject });
+});
+
+newsletterRoutes.post("/newsletter/import", async (c) => {
+  const res = await importNewsletterList(c.env);
+  if (!res.ok) return c.json(res, 502);
+  return c.json(res);
 });

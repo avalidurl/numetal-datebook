@@ -34,7 +34,7 @@ import { matchesRoutes } from "./routes/matches";
 import { agentRoutes } from "./routes/agent";
 import { connectionRoutes } from "./routes/connection";
 import { newsletterRoutes } from "./routes/newsletter";
-import { resendAddContact } from "./newsletter/resend";
+import { addNewsletterContact, unsubscribeNewsletter } from "./newsletter/list";
 import { publicRoutes } from "./routes/public";
 import { premiumRoutes } from "./routes/premium";
 import { experimentRoutes } from "./routes/experiment";
@@ -197,8 +197,8 @@ app.post("/api/waitlist", rateLimit("intake"), async (c) => { // REDACTED-ID: pu
     await c.env.DB.prepare(
       "INSERT INTO waitlist (email, email_hash, handle, kind, source) VALUES (?1, ?2, ?3, ?4, 'landing') ON CONFLICT(email_hash) DO UPDATE SET handle=COALESCE(?3, handle)",
     ).bind(sealedEmail, emailHash, handle, kind).run();
-    // Newsletter signups also join the Resend audience for broadcasts (best-effort, fail-soft).
-    if (kind === "newsletter") c.executionCtx.waitUntil(resendAddContact(c.env, email).then(() => {}));
+    // Newsletter signups join the D1 list used for later issues (best-effort, fail-soft).
+    if (kind === "newsletter") c.executionCtx.waitUntil(addNewsletterContact(c.env, email).then(() => {}));
     return c.json({ ok: true });
   } catch {
     return c.json({ ok: false, error: "could not join the waitlist" }, 500);
@@ -424,6 +424,31 @@ app.route("/api", connectionRoutes);
 // ABOVE the operator access gate — GitHub Actions pushes results without the operator ACCESS_KEY.
 app.use("/api/fuzz/*", rateLimit("intake"));
 app.route("/", fuzzRoutes);
+
+const UNSUB_PAGE = `<!doctype html><html><body style="margin:0;background:#fff;color:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<div style="max-width:420px;margin:48px auto;padding:0 22px">
+<h1 style="font-size:22px">Unsubscribe</h1>
+<form method="POST">
+<label>Email<br><input name="email" type="email" required style="width:100%;padding:8px;margin:8px 0"></label>
+<button type="submit">Unsubscribe</button>
+</form>
+</div></body></html>`
+
+app.get("/api/newsletter/unsubscribe", (c) => c.html(UNSUB_PAGE))
+app.post("/api/newsletter/unsubscribe", rateLimit("intake"), async (c) => {
+  const type = c.req.header("content-type") || ""
+  let email = ""
+  if (type.includes("application/json")) {
+    const body = (await c.req.json().catch(() => ({}))) as { email?: string }
+    email = String(body.email ?? "")
+  } else {
+    const form = await c.req.parseBody().catch(() => ({}))
+    email = String(form.email ?? "")
+  }
+  const result = await unsubscribeNewsletter(c.env, email)
+  if (!result.ok) return c.text("That address could not be unsubscribed.", 400)
+  return c.html("<p>You are unsubscribed.</p>")
+})
 
 // Everything below requires the staging key.
 app.use("*", accessGate);

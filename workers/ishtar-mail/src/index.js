@@ -1,4 +1,5 @@
 const FROM = { email: 'ishtar@numetal.xyz', name: 'Ishtar' }
+const BATCH = 50
 
 function denied(request, env) {
   const auth = request.headers.get('authorization') || ''
@@ -12,12 +13,14 @@ export default {
     let msg
     try { msg = await request.json() } catch { return new Response('bad json', { status: 400 }) }
     const to = typeof msg.to === 'string' ? msg.to.trim() : ''
-    if (!to.includes('@') || Array.isArray(msg.bcc) || Array.isArray(msg.cc)) {
-      return new Response('one recipient', { status: 400 })
-    }
+    const bcc = Array.isArray(msg.bcc)
+      ? msg.bcc.filter((a) => typeof a === 'string' && a.includes('@')).map((a) => a.trim())
+      : []
+    if (msg.cc || !to.includes('@') || 1 + bcc.length > BATCH) return new Response('batch', { status: 400 })
     const subject = String(msg.subject || '').slice(0, 998)
     if (!subject) return new Response('missing subject', { status: 400 })
     const payload = { from: FROM, to, subject }
+    if (bcc.length) payload.bcc = bcc
     if (typeof msg.html === 'string') payload.html = msg.html
     if (typeof msg.text === 'string') payload.text = msg.text
     try {
